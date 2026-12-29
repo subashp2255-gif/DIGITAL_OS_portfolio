@@ -1,0 +1,260 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+    /* Default: Light Glass Mode (macOS Monterey/Sequoia inspired) */
+    --os-dialog-bg: rgba(250, 251, 255, 0.84);
+    --os-popover-bg: rgba(246, 248, 255, 0.78);
+    --os-window-bg: rgba(248, 250, 255, 0.78);
+    --os-window-unfocused-bg: rgba(240, 244, 252, 0.66);
+    --os-menubar-bg: rgba(255, 255, 255, 0.42);
+    --os-menubar-text: #0f172a;
+    --os-dock-bg: rgba(255, 255, 255, 0.46);
+    --os-blur-lg: 32px;
+    --os-blur-md: 24px;
+    --os-border-subtle: rgba(15, 23, 42, 0.11);
+    --os-border-highlight: rgba(255, 255, 255, 0.72);
+    --os-shadow-dialog: 0 28px 72px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    --os-shadow-popover: 0 20px 50px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    --os-radius-window: 16px;
+    --os-radius-dialog: 18px;
+    --os-radius-menu: 12px;
+    --os-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --os-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  body.theme-dark {
+    --os-dialog-bg: rgba(18, 22, 36, 0.84);
+    --os-popover-bg: rgba(20, 24, 38, 0.8);
+    --os-window-bg: rgba(20, 23, 35, 0.86);
+    --os-window-unfocused-bg: rgba(18, 21, 32, 0.74);
+    --os-menubar-bg: rgba(12, 16, 29, 0.56);
+    --os-menubar-text: rgba(255, 255, 255, 0.95);
+    --os-dock-bg: rgba(20, 24, 42, 0.52);
+    --os-border-subtle: rgba(255, 255, 255, 0.14);
+    --os-border-highlight: rgba(255, 255, 255, 0.22);
+    --os-shadow-dialog: 0 32px 84px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    --os-shadow-popover: 0 22px 54px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body.desktop-locked {
+    overflow: hidden;
+    user-select: none;
+  }
+}
+
+/* macOS Vibrancy & Layered Glass Materials */
+.mac-glass {
+  background: var(--os-popover-bg);
+  backdrop-filter: blur(var(--os-blur-md)) saturate(185%);
+  -webkit-backdrop-filter: blur(var(--os-blur-md)) saturate(185%);
+  box-shadow: var(--os-shadow-popover);
+}
+
+.mac-dialog {
+  background: var(--os-dialog-bg);
+  backdrop-filter: blur(var(--os-blur-lg)) saturate(190%);
+  -webkit-backdrop-filter: blur(var(--os-blur-lg)) saturate(190%);
+  box-shadow: var(--os-shadow-dialog);
+  border-radius: var(--os-radius-dialog);
+}
+
+.mac-menubar {
+  background: var(--os-menubar-bg);
+  color: var(--os-menubar-text);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border-bottom: 1px solid var(--os-border-subtle);
+}
+
+.mac-dock {
+  background: var(--os-dock-bg);
+  backdrop-filter: blur(30px) saturate(195%);
+  -webkit-backdrop-filter: blur(30px) saturate(195%);
+  box-shadow:
+    0 22px 54px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 var(--os-border-highlight),
+    0 0 0 1px var(--os-border-subtle);
+}
+
+.mac-window {
+  background: var(--os-window-bg);
+  backdrop-filter: blur(var(--os-blur-lg)) saturate(185%);
+  -webkit-backdrop-filter: blur(var(--os-blur-lg)) saturate(185%);
+  box-shadow:
+    0 28px 72px rgba(15, 23, 42, 0.26),
+    0 0 0 1px var(--os-border-subtle),
+    inset 0 1px 0 var(--os-border-highlight);
+}
+
+.mac-window-unfocused {
+  background: var(--os-window-unfocused-bg);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.16),
+    0 0 0 1px var(--os-border-subtle);
+}
+
+/* Light Glass Mode adaptive text & surface tokens inside windows/dialogs/menus */
+body.theme-light .mac-window:not([data-keep-dark="true"]),
+body.theme-light .mac-window-unfocused:not([data-keep-dark="true"]),
+body.theme-light .mac-glass:not([data-keep-dark="true"]),
+body.theme-light .mac-dialog:not([data-keep-dark="true"]) {
+  color: #0f172a;
+}
+
+body.theme-light .mac-window [data-keep-dark="true"] {
+  color: #e2e8f0;
+}
+
+body.theme-light .mac-window .text-white:not(.bg-blue-600):not(.bg-blue-500):not(.bg-violet-600):not(.bg-rose-600):not(.bg-blue-600\/85):not(.bg-blue-600\/80):not([data-preserve-white]),
+body.theme-light .mac-window-unfocused .text-white:not(.bg-blue-600):not(.bg-blue-500):not(.bg-violet-600):not(.bg-rose-600):not([data-preserve-white]),
+body.theme-light .mac-glass .text-white:not(.bg-blue-600):not(.bg-blue-500):not(.bg-violet-600):not(.bg-rose-600):not([data-preserve-white]),
+body.theme-light .mac-dialog .text-white:not(.bg-blue-600):not(.bg-blue-500):not(.bg-violet-600):not(.bg-rose-600):not([data-preserve-white]) {
+  color: #0f172a;
+}
+
+body.theme-light .mac-window .text-slate-100,
+body.theme-light .mac-window .text-slate-200,
+body.theme-light .mac-glass .text-slate-100,
+body.theme-light .mac-glass .text-slate-200,
+body.theme-light .mac-dialog .text-slate-100,
+body.theme-light .mac-dialog .text-slate-200 {
+  color: #1e293b;
+}
+
+body.theme-light .mac-window .text-slate-300,
+body.theme-light .mac-glass .text-slate-300,
+body.theme-light .mac-dialog .text-slate-300 {
+  color: #334155;
+}
+
+body.theme-light .mac-window .text-slate-400,
+body.theme-light .mac-glass .text-slate-400,
+body.theme-light .mac-dialog .text-slate-400 {
+  color: #64748b;
+}
+
+body.theme-light .mac-window .text-sky-300,
+body.theme-light .mac-glass .text-sky-300,
+body.theme-light .mac-dialog .text-sky-300 {
+  color: #0284c7;
+}
+
+body.theme-light .mac-window .text-sky-400,
+body.theme-light .mac-glass .text-sky-400 {
+  color: #0369a1;
+}
+
+body.theme-light .mac-window .text-emerald-300 {
+  color: #059669;
+}
+
+body.theme-light .mac-window .border-white\/10,
+body.theme-light .mac-window .border-white\/15,
+body.theme-light .mac-glass .border-white\/10,
+body.theme-light .mac-glass .border-white\/15,
+body.theme-light .mac-glass .border-white\/16,
+body.theme-light .mac-dialog .border-white\/10,
+body.theme-light .mac-dialog .border-white\/15,
+body.theme-light .mac-dialog .border-white\/16 {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+body.theme-light .mac-window .bg-white\/\[0\.03\],
+body.theme-light .mac-window .bg-white\/\[0\.04\],
+body.theme-light .mac-window .bg-white\/5,
+body.theme-light .mac-window .bg-white\/8,
+body.theme-light .mac-window .bg-white\/10,
+body.theme-light .mac-glass .bg-white\/5,
+body.theme-light .mac-glass .bg-white\/6,
+body.theme-light .mac-glass .bg-white\/8,
+body.theme-light .mac-glass .bg-white\/10,
+body.theme-light .mac-dialog .bg-white\/5,
+body.theme-light .mac-dialog .bg-white\/8,
+body.theme-light .mac-dialog .bg-white\/10 {
+  background-color: rgba(15, 23, 42, 0.055);
+}
+
+body.theme-light .mac-window .bg-black\/25,
+body.theme-light .mac-window .bg-black\/30,
+body.theme-light .mac-dialog .bg-black\/30 {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+/* Keep active blue/violet pills white-text in Light Mode */
+body.theme-light .bg-blue-600,
+body.theme-light .bg-blue-600 *,
+body.theme-light .bg-blue-600\/85,
+body.theme-light .bg-blue-600\/85 *,
+body.theme-light .bg-blue-600\/80,
+body.theme-light .bg-blue-600\/80 *,
+body.theme-light .bg-violet-600,
+body.theme-light .bg-violet-600 *,
+body.theme-light .bg-rose-600,
+body.theme-light .bg-rose-600 * {
+  color: #ffffff;
+}
+
+/* Keep Terminal dark surface crisp in Light Mode */
+body.theme-light [data-keep-dark="true"],
+body.theme-light [data-keep-dark="true"] .text-white {
+  color: #f8fafc;
+}
+body.theme-light [data-keep-dark="true"] .text-slate-300 {
+  color: #cbd5e1;
+}
+
+/* Custom subtle macOS scrollbars */
+.mac-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.mac-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mac-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+}
+
+.mac-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* Reduced motion support */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
