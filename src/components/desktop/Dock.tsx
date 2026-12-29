@@ -234,7 +234,7 @@ export const Dock: React.FC = () => {
             setHoveredId(null)
           }}
           aria-label="Application Dock"
-          className="mac-dock pointer-events-auto relative flex items-end gap-1 rounded-[22px] px-2.5 py-1.5 max-w-full overflow-x-auto"
+          className="mac-dock pointer-events-auto relative flex items-end gap-1 rounded-[22px] px-2.5 py-1.5 overflow-visible"
         >
           <div
             className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
@@ -389,17 +389,24 @@ const DockSlot: React.FC<DockSlotProps> = ({
     const rect = itemRef.current.getBoundingClientRect()
     const center = rect.left + rect.width / 2
     const distance = Math.abs(mouseX - center)
-    const maxDist = 110
+    const maxDist = 115
     if (distance < maxDist) {
       const ratio = 1 - distance / maxDist
-      scale = 1 + 0.4 * Math.pow(ratio, 1.55)
+      scale = 1 + 0.45 * Math.pow(ratio, 1.55)
     }
   }
 
+  const liftY = scale > 1.03 ? -((scale - 1) * 42) : 0
+
   return (
-    <div className="relative flex flex-col items-center shrink-0">
+    <div
+      className={cn(
+        'relative flex flex-col items-center shrink-0',
+        isHovered ? 'z-30' : scale > 1.08 ? 'z-20' : 'z-10',
+      )}
+    >
       {isHovered && (
-        <div className="mac-glass pointer-events-none absolute -top-10 whitespace-nowrap rounded-lg border border-white/18 px-2.5 py-1 text-[11px] font-medium text-white shadow-xl">
+        <div className="mac-glass pointer-events-none absolute -top-14 z-40 whitespace-nowrap rounded-lg border border-white/18 px-2.5 py-1 text-[11px] font-medium text-white shadow-xl">
           {label}
         </div>
       )}
@@ -410,8 +417,12 @@ const DockSlot: React.FC<DockSlotProps> = ({
         onClick={onClick}
         onContextMenu={onContextMenu}
         style={{
-          transform: `scale(${scale}) translateY(${scale > 1.04 ? -(scale - 1) * 18 : 0}px)`,
-          transition: mouseX === null ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'transform 55ms linear',
+          transformOrigin: 'center bottom',
+          transform: `translate3d(0, ${liftY}px, 0) scale(${scale})`,
+          transition:
+            mouseX === null
+              ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+              : 'transform 65ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
         className={cn(
           'relative flex items-center justify-center rounded-xl p-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400',
