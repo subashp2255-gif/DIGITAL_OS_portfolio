@@ -2,30 +2,57 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FileText, FolderKanban, StickyNote } from 'lucide-react'
 import { APPS } from '../../data/apps'
-import { WALLPAPERS } from '../../data/wallpapers'
 import { useOSStore } from '../../store/useOSStore'
 import { cn } from '../../utils/cn'
 import { AppIcon, LaunchpadIcon } from '../icons/AppIcon'
 
-type BootStage = 'init' | 'entrance' | 'assembly' | 'magnify' | 'reveal'
+type Phase = 'brand' | 'flight' | 'dock' | 'wave' | 'reveal'
 
-const AMBIENT_PARTICLES = [
-  { left: '14%', top: '22%', size: 6, delay: 0 },
-  { left: '82%', top: '18%', size: 5, delay: 0.2 },
-  { left: '26%', top: '62%', size: 4, delay: 0.35 },
-  { left: '74%', top: '56%', size: 6, delay: 0.15 },
-  { left: '48%', top: '28%', size: 4, delay: 0.25 },
-  { left: '60%', top: '70%', size: 5, delay: 0.4 },
-]
+interface FlightVector {
+  x0: number
+  y0: number
+  xm: number
+  ym: number
+  rotZ: number
+  rotY: number
+}
+
+function getCurvedFlightVector(idx: number, total: number, isMobile: boolean): FlightVector {
+  const spreadScale = isMobile ? 0.55 : 1
+  const patterns: Array<[number, number, number]> = [
+    [-520, -340, -18],
+    [540, -310, 16],
+    [-600, -90, -14],
+    [600, -110, 14],
+    [-360, -440, -12],
+    [380, -430, 12],
+    [-480, -240, -16],
+    [480, -250, 16],
+  ]
+  const [px, py, rz] = patterns[idx % patterns.length]
+  const centerBias = (idx - total / 2) * 14
+  const x0 = Math.round(px * spreadScale + centerBias)
+  const y0 = Math.round(py * spreadScale)
+  // Curved arc midpoint
+  const xm = Math.round(x0 * 0.42 + (idx % 2 === 0 ? -45 : 45))
+  const ym = Math.round(y0 * 0.58 - 55)
+  return {
+    x0,
+    y0,
+    xm,
+    ym,
+    rotZ: rz,
+    rotY: idx % 2 === 0 ? -24 : 24,
+  }
+}
 
 export const BootScreen: React.FC = () => {
   const booted = useOSStore((s) => s.booted)
   const finishBoot = useOSStore((s) => s.finishBoot)
-  const wallpaperId = useOSStore((s) => s.wallpaperId)
   const dockSize = useOSStore((s) => s.dockSize)
   const reducedMotion = useOSStore((s) => s.reducedMotion)
 
-  const [stage, setStage] = useState<BootStage>('init')
+  const [phase, setPhase] = useState<Phase>('brand')
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   )
@@ -50,19 +77,16 @@ export const BootScreen: React.FC = () => {
     }
 
     const timers: ReturnType<typeof setTimeout>[] = [
-      setTimeout(() => setStage('entrance'), 500),
-      setTimeout(() => setStage('assembly'), 1500),
-      setTimeout(() => setStage('magnify'), 2200),
-      setTimeout(() => setStage('reveal'), 2700),
-      setTimeout(() => finishBoot(), 3200),
+      setTimeout(() => setPhase('flight'), 1050),
+      setTimeout(() => setPhase('dock'), 2150),
+      setTimeout(() => setPhase('wave'), 2650),
+      setTimeout(() => setPhase('reveal'), 3250),
+      setTimeout(() => finishBoot(), 3700),
     ]
 
     return () => timers.forEach(clearTimeout)
   }, [booted, finishBoot, reducedMotion])
 
-  const wallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) ?? WALLPAPERS[0]
-
-  // Exact Dock icon sequence matching Dock.tsx (or MobileDesktop.tsx on mobile)
   const dockSequence = useMemo(() => {
     if (isMobile) {
       return (['finder', 'projects', 'jarvis', 'resume'] as const).map((id) => ({
@@ -124,10 +148,10 @@ export const BootScreen: React.FC = () => {
   }, [isMobile, dockSize])
 
   const centerIdx = Math.floor(dockSequence.length / 2)
-  const isEntranceOrLater = stage !== 'init'
-  const isAssemblyOrLater = stage === 'assembly' || stage === 'magnify' || stage === 'reveal'
-  const isMagnify = stage === 'magnify'
-  const isReveal = stage === 'reveal'
+  const isFlightOrLater = phase !== 'brand'
+  const isDockOrLater = phase === 'dock' || phase === 'wave' || phase === 'reveal'
+  const isWave = phase === 'wave'
+  const isReveal = phase === 'reveal'
 
   return (
     <AnimatePresence>
@@ -136,85 +160,123 @@ export const BootScreen: React.FC = () => {
           initial={{ opacity: 1 }}
           animate={{ opacity: isReveal ? 0 : 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.48, ease: 'easeOut' }}
-          style={{ background: wallpaper.background }}
-          className="fixed inset-0 z-[10000] overflow-hidden text-white select-none"
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          style={{ perspective: 1100 }}
+          className="fixed inset-0 z-[10000] overflow-hidden bg-[#07091a] text-white select-none"
           role="dialog"
           aria-label="SUBASH OS Startup"
         >
-          {/* Subtle Blur & Dark Atmospheric Overlay */}
-          <motion.div
-            animate={{ opacity: isReveal ? 0 : 1 }}
-            transition={{ duration: 0.45 }}
-            className="absolute inset-0 bg-[#060916]/45 backdrop-blur-2xl"
+          {/* Animated Purple, Indigo & Deep-Blue Aurora Gradient */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(120% 90% at 18% 20%, rgba(168, 85, 247, 0.42) 0%, transparent 55%), radial-gradient(100% 85% at 82% 22%, rgba(79, 70, 229, 0.48) 0%, transparent 56%), radial-gradient(100% 90% at 50% 88%, rgba(37, 99, 235, 0.36) 0%, transparent 58%), linear-gradient(145deg, #050714 0%, #131136 50%, #1e1344 100%)',
+            }}
             aria-hidden="true"
           />
 
-          {/* Subtle Glowing Ambient Particles */}
-          {!reducedMotion &&
-            AMBIENT_PARTICLES.map((p, idx) => (
-              <motion.span
-                key={idx}
-                initial={{ opacity: 0, scale: 0.7 }}
-                animate={{ opacity: [0.15, 0.55, 0.2], scale: [0.9, 1.25, 1] }}
-                transition={{
-                  duration: 2.8,
-                  delay: p.delay,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
+          {/* Flowing Aurora Light Ribbons */}
+          {!reducedMotion && (
+            <>
+              <motion.div
+                animate={{
+                  x: ['-6%', '6%', '-6%'],
+                  y: ['-4%', '5%', '-4%'],
+                  scale: [1, 1.08, 1],
                 }}
-                style={{ left: p.left, top: p.top, width: p.size, height: p.size }}
-                className="pointer-events-none absolute rounded-full bg-sky-300/70 blur-[1px]"
+                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -left-1/4 -top-1/4 h-[75vh] w-[75vw] rounded-full bg-gradient-to-br from-fuchsia-500/22 via-purple-600/18 to-transparent blur-3xl"
                 aria-hidden="true"
               />
-            ))}
+              <motion.div
+                animate={{
+                  x: ['5%', '-6%', '5%'],
+                  y: ['4%', '-5%', '4%'],
+                  scale: [1.05, 0.96, 1.05],
+                }}
+                transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -right-1/4 -bottom-1/4 h-[75vh] w-[75vw] rounded-full bg-gradient-to-tl from-blue-500/24 via-indigo-500/18 to-transparent blur-3xl"
+                aria-hidden="true"
+              />
+            </>
+          )}
 
-          {/* Skip Button */}
+          {/* Elegant Skip Button */}
           <button
             type="button"
             onClick={finishBoot}
-            className="absolute right-5 top-5 z-30 rounded-full border border-white/18 bg-white/10 px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-md transition hover:bg-white/20 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            className="absolute right-5 top-5 z-40 rounded-full border border-white/18 bg-white/8 px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-md transition hover:bg-white/18 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
             Skip
           </button>
 
-          {/* Stage 1: Centered Identity */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: isReveal ? 0 : 1, y: isReveal ? -10 : 0 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
-            className="relative z-10 flex h-full flex-col items-center justify-center pb-20 text-center px-6"
-          >
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] bg-gradient-to-br from-blue-500 via-indigo-600 to-violet-700 shadow-[0_20px_50px_rgba(59,130,246,0.35)] ring-1 ring-white/25">
-              <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" aria-hidden="true">
-                <path
-                  d="M41.5 22.5C41.5 18.9 37.5 16.5 32 16.5C26.5 16.5 22.5 19.1 22.5 23C22.5 27.1 26.7 28.8 32.5 30.2C38.4 31.6 42.5 33.4 42.5 38.5C42.5 43.3 37.9 46.5 31.8 46.5C25.5 46.5 21.5 43.4 21.5 39"
-                  stroke="white"
-                  strokeWidth="4.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-[0.18em] text-white">
-              SUBASH P
-            </h1>
-            <p className="mt-1 text-xs font-semibold tracking-[0.26em] text-sky-300 uppercase">
-              DEVELOPER OS
-            </p>
-            <p className="mt-4 text-xs text-slate-300/90 animate-pulse">
-              Initializing Developer Environment...
-            </p>
-          </motion.div>
+          {/* Phase 1: SP Monogram & Personal Brand Reveal (fades out cleanly before icon flight) */}
+          <AnimatePresence>
+            {phase === 'brand' && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ duration: 0.36, ease: 'easeOut' }}
+                className="relative z-20 flex h-full flex-col items-center justify-center px-6 text-center"
+              >
+                {/* Glass SP Monogram */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.84 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex h-24 w-24 items-center justify-center rounded-[26px] border border-white/25 bg-white/10 shadow-[0_24px_60px_rgba(79,70,229,0.45),inset_0_1px_1px_rgba(255,255,255,0.35)] backdrop-blur-2xl"
+                >
+                  <div className="flex items-center text-3xl font-bold tracking-tight">
+                    <motion.span
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.35, delay: 0.12 }}
+                      className="bg-gradient-to-b from-white to-sky-200 bg-clip-text text-transparent"
+                    >
+                      S
+                    </motion.span>
+                    <motion.span
+                      initial={{ opacity: 0, x: 8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.35, delay: 0.22 }}
+                      className="bg-gradient-to-b from-sky-200 to-violet-300 bg-clip-text text-transparent"
+                    >
+                      P
+                    </motion.span>
+                  </div>
+                </motion.div>
 
-          {/* Stages 2–4: Dock Icon Entrance, Horizontal Dock Assembly & Magnification */}
+                <motion.h1
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.28 }}
+                  className="mt-5 text-2xl sm:text-3xl font-semibold tracking-[0.22em] text-white"
+                >
+                  SUBASH P
+                </motion.h1>
+                <motion.p
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.38 }}
+                  className="mt-1.5 text-[11px] font-semibold tracking-[0.32em] text-sky-200/85 uppercase"
+                >
+                  DEVELOPER OS
+                </motion.p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Phases 2–4: Curved Icon Flight -> Dock Materialization -> Magnification Wave */}
           <div className="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex justify-center px-3 overflow-visible">
             <div className="relative flex items-end gap-1 px-2.5 py-1.5 overflow-visible">
-              {/* Expanding Translucent Dock Shelf (Stage 3) */}
+              {/* Materializing Translucent Glass Dock Shelf */}
               <motion.div
                 initial={{ scaleX: 0, opacity: 0 }}
                 animate={{
-                  scaleX: isAssemblyOrLater ? 1 : 0,
-                  opacity: isAssemblyOrLater ? 1 : 0,
+                  scaleX: isDockOrLater ? 1 : 0,
+                  opacity: isDockOrLater ? 1 : 0,
                 }}
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 style={{ transformOrigin: 'center center' }}
@@ -224,24 +286,20 @@ export const BootScreen: React.FC = () => {
                 <div className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
               </motion.div>
 
-              {/* Assembling Existing Dock Icons */}
+              {/* Choreographed Curved-Trajectory Icons */}
               {dockSequence.map((item, idx) => {
+                const vec = getCurvedFlightVector(idx, dockSequence.length, isMobile)
                 const distFromCenter = Math.abs(idx - centerIdx)
-                const dirX = idx < centerIdx ? -1 : idx > centerIdx ? 1 : 0
-                const spreadX = isMobile ? dirX * (40 + distFromCenter * 22) : dirX * (60 + distFromCenter * 28)
-                const spreadY = isMobile ? -120 - (idx % 2) * 50 : -160 - (idx % 3) * 65
-                const initRotate = dirX * (6 + (idx % 3) * 4)
 
-                // Stage 4: Center-outward magnification wave
                 let magScale = 1
                 let magLift = 0
-                if (isMagnify) {
+                if (isWave) {
                   if (distFromCenter === 0) {
-                    magScale = 1.42
-                    magLift = -18
+                    magScale = 1.44
+                    magLift = -19
                   } else if (distFromCenter === 1) {
                     magScale = 1.28
-                    magLift = -11
+                    magLift = -12
                   } else if (distFromCenter === 2) {
                     magScale = 1.14
                     magLift = -5
@@ -253,38 +311,58 @@ export const BootScreen: React.FC = () => {
                     key={item.key}
                     initial={{
                       opacity: 0,
-                      scale: 0.4,
-                      x: spreadX,
-                      y: spreadY,
-                      rotate: initRotate,
+                      scale: 0.35,
+                      x: vec.x0,
+                      y: vec.y0,
+                      rotateZ: vec.rotZ,
+                      rotateY: vec.rotY,
                     }}
                     animate={
-                      isEntranceOrLater
+                      isWave
                         ? {
                             opacity: 1,
                             scale: magScale,
                             x: 0,
                             y: magLift,
-                            rotate: 0,
+                            rotateZ: 0,
+                            rotateY: 0,
+                          }
+                        : isFlightOrLater
+                          ? {
+                              opacity: [0, 1, 1],
+                              scale: [0.35, 1.06, 1],
+                              x: [vec.x0, vec.xm, 0],
+                              y: [vec.y0, vec.ym, 0],
+                              rotateZ: [vec.rotZ, vec.rotZ * 0.35, 0],
+                              rotateY: [vec.rotY, 0, 0],
+                            }
+                          : {
+                              opacity: 0,
+                              scale: 0.35,
+                              x: vec.x0,
+                              y: vec.y0,
+                              rotateZ: vec.rotZ,
+                              rotateY: vec.rotY,
+                            }
+                    }
+                    transition={
+                      isWave
+                        ? {
+                            type: 'spring',
+                            stiffness: 290,
+                            damping: 22,
+                            delay: distFromCenter * 0.03,
                           }
                         : {
-                            opacity: 0,
-                            scale: 0.4,
-                            x: spreadX,
-                            y: spreadY,
-                            rotate: initRotate,
+                            duration: 0.85,
+                            delay: idx * 0.055,
+                            ease: [0.22, 1, 0.36, 1],
                           }
                     }
-                    transition={{
-                      type: 'spring',
-                      stiffness: 260,
-                      damping: 22,
-                      delay: isAssemblyOrLater ? 0 : idx * 0.038,
-                    }}
                     style={{ transformOrigin: 'center bottom' }}
                     className={cn(
                       'relative p-0.5 shrink-0',
-                      distFromCenter === 0 && isMagnify ? 'z-30' : 'z-10',
+                      isWave && distFromCenter === 0 ? 'z-30' : 'z-10',
                     )}
                   >
                     {item.render()}
