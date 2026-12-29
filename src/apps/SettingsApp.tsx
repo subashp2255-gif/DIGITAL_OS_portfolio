@@ -7,10 +7,22 @@ import { cn } from '../utils/cn'
 
 type SettingsTab = 'wallpaper' | 'accessibility' | 'system'
 
+const ACCENT_COLORS = [
+  { name: 'Blue', hex: '#3b82f6' },
+  { name: 'Violet', hex: '#8b5cf6' },
+  { name: 'Pink', hex: '#ec4899' },
+  { name: 'Indigo', hex: '#6366f1' },
+  { name: 'Teal', hex: '#14b8a6' },
+]
+
 const SettingsApp: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>('wallpaper')
   const wallpaperId = useOSStore((s) => s.wallpaperId)
   const setWallpaperId = useOSStore((s) => s.setWallpaperId)
+  const activeSpaceId = useOSStore((s) => s.activeSpaceId)
+  const setSpaceWallpaper = useOSStore((s) => s.setSpaceWallpaper)
+  const dynamicWallpaper = useOSStore((s) => s.dynamicWallpaper)
+  const setDynamicWallpaper = useOSStore((s) => s.setDynamicWallpaper)
   const soundEnabled = useOSStore((s) => s.soundEnabled)
   const setSoundEnabled = useOSStore((s) => s.setSoundEnabled)
   const reducedMotion = useOSStore((s) => s.reducedMotion)
@@ -21,6 +33,14 @@ const SettingsApp: React.FC = () => {
   const setShowWidgets = useOSStore((s) => s.setShowWidgets)
   const dockMagnification = useOSStore((s) => s.dockMagnification)
   const setDockMagnification = useOSStore((s) => s.setDockMagnification)
+  const dockSize = useOSStore((s) => s.dockSize)
+  const setDockSize = useOSStore((s) => s.setDockSize)
+  const dockAutoHide = useOSStore((s) => s.dockAutoHide)
+  const setDockAutoHide = useOSStore((s) => s.setDockAutoHide)
+  const glassOpacity = useOSStore((s) => s.glassOpacity)
+  const setGlassOpacity = useOSStore((s) => s.setGlassOpacity)
+  const accentColor = useOSStore((s) => s.accentColor)
+  const setAccentColor = useOSStore((s) => s.setAccentColor)
   const stageManagerEnabled = useOSStore((s) => s.stageManagerEnabled)
   const setStageManagerEnabled = useOSStore((s) => s.setStageManagerEnabled)
   const appearanceMode = useOSStore((s) => s.appearanceMode)
@@ -30,7 +50,7 @@ const SettingsApp: React.FC = () => {
   const setSimpleView = useOSStore((s) => s.setSimpleView)
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'wallpaper', label: 'Wallpaper', icon: Image },
+    { id: 'wallpaper', label: 'Appearance & Wallpaper', icon: Image },
     { id: 'accessibility', label: 'Motion & Sound', icon: Volume2 },
     { id: 'system', label: 'Desktop & Dock', icon: Monitor },
   ]
@@ -64,44 +84,96 @@ const SettingsApp: React.FC = () => {
 
       <div className="mac-scroll flex-1 overflow-y-auto p-6">
         {tab === 'wallpaper' && (
-          <div>
-            <h2 className="text-base font-semibold text-white">Appearance &amp; Wallpaper</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Choose Light Glass or Dark Glass mode and select an original macOS-inspired wallpaper.
-            </p>
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-base font-semibold text-white">Appearance &amp; Wallpaper</h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Choose Light, Dark, or Auto appearance, accent color, and wallpaper.
+              </p>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {(
-                [
-                  { id: 'light', label: 'Light Glass Mode', desc: 'Translucent bright frosted glass' },
-                  { id: 'dark', label: 'Dark Glass Mode', desc: 'Deep midnight translucent glass' },
-                ] as const
-              ).map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setAppearanceMode(mode.id)}
-                  className={cn(
-                    'rounded-xl border p-3 text-left transition',
-                    appearanceMode === mode.id
-                      ? 'border-blue-500 bg-blue-500/15'
-                      : 'border-white/10 bg-white/[0.03] hover:bg-white/8',
-                  )}
-                >
-                  <div className="text-xs font-semibold text-white">{mode.label}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">{mode.desc}</div>
-                </button>
-              ))}
+              <div className="mt-3 grid grid-cols-3 gap-2.5">
+                {(
+                  [
+                    { id: 'light', label: 'Light Glass', desc: 'Bright frosted glass' },
+                    { id: 'dark', label: 'Dark Glass', desc: 'Midnight translucent' },
+                    { id: 'auto', label: 'Auto (Time)', desc: 'Day light / Night dark' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setAppearanceMode(mode.id)}
+                    className={cn(
+                      'rounded-xl border p-2.5 text-left transition',
+                      appearanceMode === mode.id
+                        ? 'border-blue-500 bg-blue-500/15'
+                        : 'border-white/10 bg-white/[0.03] hover:bg-white/8',
+                    )}
+                  >
+                    <div className="text-xs font-semibold text-white">{mode.label}</div>
+                    <div className="mt-0.5 text-[10.5px] text-slate-400">{mode.desc}</div>
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+            {/* Accent Color & Glass Transparency */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                <div className="text-xs font-semibold text-white">Accent Color</div>
+                <div className="mt-2 flex gap-2">
+                  {ACCENT_COLORS.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setAccentColor(c.hex)}
+                      title={c.name}
+                      style={{ backgroundColor: c.hex }}
+                      className={cn(
+                        'h-6 w-6 rounded-full ring-2 transition',
+                        accentColor === c.hex ? 'ring-white scale-110' : 'ring-transparent opacity-80',
+                      )}
+                      aria-label={`Accent ${c.name}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                <div className="flex justify-between text-xs">
+                  <span className="font-semibold text-white">Glass Opacity</span>
+                  <span className="text-slate-400">{glassOpacity}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={95}
+                  value={glassOpacity}
+                  onChange={(e) => setGlassOpacity(Number(e.target.value))}
+                  className="mt-2.5 h-1.5 w-full cursor-pointer accent-blue-500"
+                  aria-label="Glass Transparency"
+                />
+              </div>
+            </div>
+
+            <SettingToggle
+              title="Dynamic Time-of-Day Wallpaper"
+              description="Subtly dims wallpaper lighting during evening hours."
+              checked={dynamicWallpaper}
+              onChange={setDynamicWallpaper}
+            />
+
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
               {WALLPAPERS.map((wp) => {
                 const active = wallpaperId === wp.id
                 return (
                   <button
                     key={wp.id}
                     type="button"
-                    onClick={() => setWallpaperId(wp.id)}
+                    onClick={() => {
+                      setWallpaperId(wp.id)
+                      setSpaceWallpaper(activeSpaceId, wp.id)
+                    }}
                     className={cn(
                       'group overflow-hidden rounded-xl border p-2 text-left transition',
                       active
@@ -111,11 +183,11 @@ const SettingsApp: React.FC = () => {
                   >
                     <div
                       style={{ background: wp.background }}
-                      className="h-24 w-full rounded-lg ring-1 ring-white/15"
+                      className="h-20 w-full rounded-lg ring-1 ring-white/15"
                     />
                     <div className="mt-2 px-1">
                       <div className="text-xs font-semibold text-white">{wp.name}</div>
-                      <div className="text-[10.5px] text-slate-400">{wp.subtitle}</div>
+                      <div className="text-[10px] text-slate-400">{wp.subtitle}</div>
                     </div>
                   </button>
                 )
@@ -171,6 +243,28 @@ const SettingsApp: React.FC = () => {
               checked={dockMagnification}
               onChange={setDockMagnification}
             />
+            <SettingToggle
+              title="Automatically Hide & Show Dock"
+              description="Reveal the Dock when moving the cursor to the bottom edge."
+              checked={dockAutoHide}
+              onChange={setDockAutoHide}
+            />
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+              <div className="flex justify-between text-xs">
+                <span className="font-semibold text-white">Dock Icon Size</span>
+                <span className="text-slate-400">{dockSize}px</span>
+              </div>
+              <input
+                type="range"
+                min={34}
+                max={54}
+                value={dockSize}
+                onChange={(e) => setDockSize(Number(e.target.value))}
+                className="mt-2.5 h-1.5 w-full cursor-pointer accent-blue-500"
+                aria-label="Dock Size"
+              />
+            </div>
 
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
               <div className="flex items-center justify-between">

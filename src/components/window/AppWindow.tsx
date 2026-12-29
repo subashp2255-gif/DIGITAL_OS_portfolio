@@ -1,10 +1,11 @@
 import React, { useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { APP_MAP } from '../../data/apps'
 import { useOSStore } from '../../store/useOSStore'
 import type { SnapZone, WindowState } from '../../types/os'
 import { cn } from '../../utils/cn'
 import { REDUCED_TRANSITION, WINDOW_SPRING } from '../../utils/motionPresets'
+import { DropdownMenu, type DropdownItem } from '../ui/DropdownMenu'
 
 interface AppWindowProps {
   win: WindowState
@@ -23,6 +24,9 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
   const updateWindowPosition = useOSStore((s) => s.updateWindowPosition)
   const updateWindowSize = useOSStore((s) => s.updateWindowSize)
   const snapWindow = useOSStore((s) => s.snapWindow)
+  const setExposeAppId = useOSStore((s) => s.setExposeAppId)
+  const moveWindowToSpace = useOSStore((s) => s.moveWindowToSpace)
+  const spaces = useOSStore((s) => s.spaces)
   const reducedMotion = useOSStore((s) => s.reducedMotion)
 
   const isFocused = activeWindowId === win.id
@@ -31,6 +35,7 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
 
   const [snapPreview, setSnapPreview] = useState<SnapZone>(null)
   const [trafficHover, setTrafficHover] = useState(false)
+  const [titleMenu, setTitleMenu] = useState<{ x: number; y: number } | null>(null)
   const dragRef = useRef<{
     startX: number
     startY: number
@@ -72,7 +77,11 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
 
       updateWindowPosition(win.id, { x: nextX, y: nextY })
 
-      if (ev.clientX <= 18) currentSnap = 'left'
+      if (ev.clientX <= 22 && ev.clientY <= MENUBAR_HEIGHT + 44) currentSnap = 'top-left'
+      else if (ev.clientX >= vw - 22 && ev.clientY <= MENUBAR_HEIGHT + 44) currentSnap = 'top-right'
+      else if (ev.clientX <= 22 && ev.clientY >= vh - DOCK_CLEARANCE - 30) currentSnap = 'bottom-left'
+      else if (ev.clientX >= vw - 22 && ev.clientY >= vh - DOCK_CLEARANCE - 30) currentSnap = 'bottom-right'
+      else if (ev.clientX <= 18) currentSnap = 'left'
       else if (ev.clientX >= vw - 18) currentSnap = 'right'
       else if (ev.clientY <= MENUBAR_HEIGHT + 10) currentSnap = 'top'
       else currentSnap = null
@@ -163,12 +172,71 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
       {snapPreview && (
         <div
           className={cn(
-            'pointer-events-none fixed z-[7999] rounded-2xl border border-sky-300/40 bg-sky-400/15 backdrop-blur-sm transition-all',
+            'pointer-events-none fixed z-[7999] rounded-2xl border border-sky-300/45 bg-sky-400/18 backdrop-blur-sm transition-all',
             snapPreview === 'left' && 'left-2.5 top-9 bottom-22 w-[calc(50vw-16px)]',
             snapPreview === 'right' && 'right-2.5 top-9 bottom-22 w-[calc(50vw-16px)]',
             snapPreview === 'top' && 'inset-x-2.5 top-9 bottom-22',
+            snapPreview === 'top-left' && 'left-2.5 top-9 h-[calc(50vh-60px)] w-[calc(50vw-16px)]',
+            snapPreview === 'top-right' && 'right-2.5 top-9 h-[calc(50vh-60px)] w-[calc(50vw-16px)]',
+            snapPreview === 'bottom-left' && 'left-2.5 bottom-22 h-[calc(50vh-60px)] w-[calc(50vw-16px)]',
+            snapPreview === 'bottom-right' && 'right-2.5 bottom-22 h-[calc(50vh-60px)] w-[calc(50vw-16px)]',
           )}
         />
+      )}
+
+      {/* Title Bar Context Menu */}
+      {titleMenu && (
+        <div
+          className="fixed inset-0 z-[9100]"
+          onMouseDown={() => setTitleMenu(null)}
+        >
+          <div
+            style={{ left: Math.min(titleMenu.x, window.innerWidth - 220), top: titleMenu.y }}
+            onMouseDown={(e) => e.stopPropagation()}
+            className="fixed"
+          >
+            <AnimatePresence>
+              <DropdownMenu
+                onClose={() => setTitleMenu(null)}
+                items={
+                  [
+                    { label: 'Minimize', action: () => minimizeWindow(win.id) },
+                    {
+                      label: win.isMaximized ? 'Restore' : 'Zoom / Maximize',
+                      action: () => toggleMaximizeWindow(win.id),
+                    },
+                    ...(win.prevBounds
+                      ? [{ label: 'Unsnap Window', action: () => snapWindow(win.id, null) }]
+                      : []),
+                    {
+                      label: 'Snap Window',
+                      children: [
+                        { label: 'Left Half', action: () => snapWindow(win.id, 'left') },
+                        { label: 'Right Half', action: () => snapWindow(win.id, 'right') },
+                        { label: 'Top Left Quarter', action: () => snapWindow(win.id, 'top-left') },
+                        { label: 'Top Right Quarter', action: () => snapWindow(win.id, 'top-right') },
+                        { label: 'Bottom Left Quarter', action: () => snapWindow(win.id, 'bottom-left') },
+                        { label: 'Bottom Right Quarter', action: () => snapWindow(win.id, 'bottom-right') },
+                      ],
+                    },
+                    {
+                      label: 'Move to Desktop',
+                      children: spaces
+                        .filter((s) => s.id !== win.spaceId)
+                        .map((s) => ({
+                          label: s.name,
+                          action: () => moveWindowToSpace(win.id, s.id),
+                        })),
+                    },
+                    { label: 'App Exposé', action: () => setExposeAppId(win.appId) },
+                    { divider: true },
+                    { label: 'Close Window', destructive: true, action: () => closeWindow(win.id) },
+                  ] as DropdownItem[]
+                }
+              />
+            </AnimatePresence>
+          </div>
+        </div>
       )}
 
       <motion.section
@@ -177,8 +245,14 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
           win.isMinimized
             ? reducedMotion
               ? { opacity: 0, pointerEvents: 'none' as const }
-              : { opacity: 0, scale: 0.72, y: 160, pointerEvents: 'none' as const }
-            : { opacity: 1, scale: 1, y: 0, pointerEvents: 'auto' as const }
+              : {
+                  opacity: 0,
+                  scaleX: 0.24,
+                  scaleY: 0.12,
+                  y: 260,
+                  pointerEvents: 'none' as const,
+                }
+            : { opacity: 1, scale: 1, scaleX: 1, scaleY: 1, y: 0, pointerEvents: 'auto' as const }
         }
         exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 10 }}
         transition={reducedMotion ? REDUCED_TRANSITION : WINDOW_SPRING}
@@ -186,6 +260,7 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
         style={{
           ...(win.isMaximized ? maximizedStyle : normalStyle),
           zIndex: win.zIndex,
+          transformOrigin: 'bottom center',
         }}
         role="dialog"
         aria-label={win.title}
@@ -198,6 +273,12 @@ export const AppWindow: React.FC<AppWindowProps> = ({ win, children }) => {
         <div
           onMouseDown={handleTitleMouseDown}
           onDoubleClick={() => toggleMaximizeWindow(win.id)}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            focusWindow(win.id)
+            setTitleMenu({ x: e.clientX, y: e.clientY })
+          }}
           className="flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-white/[0.04] px-3.5 select-none cursor-default"
         >
           {/* Traffic Light Buttons */}

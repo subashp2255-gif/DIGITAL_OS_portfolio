@@ -12,6 +12,7 @@ import {
   HelpCircle,
   Info,
   LayoutGrid,
+  Lock,
   Minimize2,
   Moon,
   RotateCcw,
@@ -58,6 +59,8 @@ export const MenuBar: React.FC = () => {
   const stageManagerEnabled = useOSStore((s) => s.stageManagerEnabled)
   const setStageManagerEnabled = useOSStore((s) => s.setStageManagerEnabled)
   const setShortcutsOpen = useOSStore((s) => s.setShortcutsOpen)
+  const setLocked = useOSStore((s) => s.setLocked)
+  const setExposeAppId = useOSStore((s) => s.setExposeAppId)
   const wallpaperId = useOSStore((s) => s.wallpaperId)
   const setWallpaperId = useOSStore((s) => s.setWallpaperId)
   const notifications = useOSStore((s) => s.notifications)
@@ -147,6 +150,7 @@ export const MenuBar: React.FC = () => {
       { label: 'Spotlight Search', icon: Search, shortcut: '⌘K', action: () => setSpotlightOpen(true) },
       { divider: true },
       { label: 'Switch to Simple View', icon: Sparkles, action: () => setSimpleView(true) },
+      { label: 'Lock Screen', icon: Lock, shortcut: '⌘L', action: () => setLocked(true) },
       { label: 'Replay Startup…', icon: RotateCcw, action: () => replayBoot() },
     ],
     file: [
@@ -184,6 +188,11 @@ export const MenuBar: React.FC = () => {
     })),
     window: [
       { label: 'Mission Control', icon: LayoutGrid, shortcut: '⌃↑', action: () => setMissionControlOpen(true) },
+      {
+        label: 'App Exposé',
+        disabled: !activeWindowId,
+        action: () => activeWindowId && setExposeAppId(windows[activeWindowId].appId),
+      },
       {
         label: 'Minimize',
         icon: Minimize2,
@@ -533,7 +542,13 @@ export const MenuBar: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setAppearanceMode(appearanceMode === 'light' ? 'dark' : 'light')
+                        setAppearanceMode(
+                          appearanceMode === 'light'
+                            ? 'dark'
+                            : appearanceMode === 'dark'
+                              ? 'auto'
+                              : 'light',
+                        )
                       }
                       className="flex flex-1 items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2.5 text-left text-slate-200 transition hover:bg-white/10"
                     >
@@ -541,7 +556,11 @@ export const MenuBar: React.FC = () => {
                       <div>
                         <div className="text-[11.5px] font-medium">Appearance</div>
                         <div className="text-[10px] capitalize text-slate-400">
-                          {appearanceMode === 'light' ? 'Light Glass' : 'Dark Glass'}
+                          {appearanceMode === 'light'
+                            ? 'Light Glass'
+                            : appearanceMode === 'dark'
+                              ? 'Dark Glass'
+                              : 'Auto'}
                         </div>
                       </div>
                     </button>

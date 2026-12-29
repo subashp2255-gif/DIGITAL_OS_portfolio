@@ -4,7 +4,9 @@ import { APP_MAP } from '../data/apps'
 import type {
   AppId,
   ContextMenuState,
+  FinderTag,
   JournalNote,
+  LaunchpadFolder,
   NotificationItem,
   QuickLookItem,
   SnapZone,
@@ -21,11 +23,29 @@ const MENUBAR_HEIGHT = 28
 const DOCK_CLEARANCE = 88
 
 export const DEFAULT_SPACES: VirtualDesktop[] = [
-  { id: 'space-1', name: 'Work Space', accent: '#3b82f6' },
-  { id: 'space-2', name: 'Projects Space', accent: '#8b5cf6' },
-  { id: 'space-3', name: 'AI Lab', accent: '#a855f7' },
-  { id: 'space-4', name: 'Personal Space', accent: '#ec4899' },
+  { id: 'space-1', name: 'Developer Workspace', accent: '#3b82f6' },
+  { id: 'space-2', name: 'Project Studio', accent: '#8b5cf6' },
+  { id: 'space-3', name: 'AI Laboratory', accent: '#a855f7' },
+  { id: 'space-4', name: 'Personal Workspace', accent: '#ec4899' },
 ]
+
+export const DEFAULT_LAUNCHPAD_FOLDERS: LaunchpadFolder[] = [
+  { id: 'lf-prod', name: 'Productivity', appIds: ['finder', 'mail', 'calendar', 'notes'] },
+  { id: 'lf-dev', name: 'Development', appIds: ['terminal', 'github', 'activity', 'architecture'] },
+  { id: 'lf-ai', name: 'AI & Machine Learning', appIds: ['jarvis', 'skills'] },
+  { id: 'lf-proj', name: 'Projects', appIds: ['projects', 'resume', 'safari'] },
+  { id: 'lf-util', name: 'System Utilities', appIds: ['about', 'settings', 'trash'] },
+]
+
+export const DEFAULT_PROJECT_TAGS: Record<string, FinderTag[]> = {
+  jarvis: ['Featured', 'AI', 'In Progress'],
+  resolveloop: ['AI', 'Research'],
+  connect: ['Full Stack'],
+  hacktrack: ['Full Stack'],
+  nagarakural: ['Full Stack'],
+  retinoscan: ['AI', 'Research'],
+  'sri-bhagavathi-silvers': ['Featured', 'Full Stack', 'Completed'],
+}
 
 export const DEFAULT_STAGE_GROUPS: StageGroup[] = [
   { id: 'grp-dev', name: 'Developer Workspace', appIds: ['finder', 'terminal', 'activity'] },
@@ -152,6 +172,8 @@ interface OSStore {
   spotlightOpen: boolean
   launchpadOpen: boolean
   missionControlOpen: boolean
+  exposeAppId: AppId | null
+  isLocked: boolean
   notificationCenterOpen: boolean
   controlCenterOpen: boolean
   shortcutsOpen: boolean
@@ -166,13 +188,24 @@ interface OSStore {
 
   // Preferences (persisted)
   wallpaperId: string
+  spaceWallpapers: Record<string, string>
+  dynamicWallpaper: boolean
   soundEnabled: boolean
   reducedMotion: boolean
   highVibrancy: boolean
   ambientEffects: boolean
   showWidgets: boolean
   dockMagnification: boolean
-  appearanceMode: 'light' | 'dark'
+  dockSize: number
+  dockAutoHide: boolean
+  glassOpacity: number
+  accentColor: string
+  appearanceMode: 'light' | 'dark' | 'auto'
+
+  // Launchpad Folders & Finder Tags & Recent Apps
+  launchpadFolders: LaunchpadFolder[]
+  projectTags: Record<string, FinderTag[]>
+  recentAppIds: AppId[]
 
   // Simulated Control Centre States
   wifiEnabled: boolean
@@ -223,6 +256,8 @@ interface OSStore {
   setSpotlightOpen: (open: boolean) => void
   setLaunchpadOpen: (open: boolean) => void
   setMissionControlOpen: (open: boolean) => void
+  setExposeAppId: (appId: AppId | null) => void
+  setLocked: (locked: boolean) => void
   setNotificationCenterOpen: (open: boolean) => void
   setControlCenterOpen: (open: boolean) => void
   setShortcutsOpen: (open: boolean) => void
@@ -238,13 +273,26 @@ interface OSStore {
   replayBoot: () => void
   setSimpleView: (enabled: boolean) => void
   setWallpaperId: (id: string) => void
+  setSpaceWallpaper: (spaceId: string, wallpaperId: string) => void
+  setDynamicWallpaper: (enabled: boolean) => void
   setSoundEnabled: (enabled: boolean) => void
   setReducedMotion: (enabled: boolean) => void
   setHighVibrancy: (enabled: boolean) => void
   setAmbientEffects: (enabled: boolean) => void
   setShowWidgets: (enabled: boolean) => void
   setDockMagnification: (enabled: boolean) => void
-  setAppearanceMode: (mode: 'light' | 'dark') => void
+  setDockSize: (size: number) => void
+  setDockAutoHide: (enabled: boolean) => void
+  setGlassOpacity: (val: number) => void
+  setAccentColor: (color: string) => void
+  setAppearanceMode: (mode: 'light' | 'dark' | 'auto') => void
+
+  // Launchpad Folders & Finder Tags
+  createLaunchpadFolder: (name: string) => void
+  renameLaunchpadFolder: (id: string, name: string) => void
+  addAppToLaunchpadFolder: (folderId: string, appId: AppId) => void
+  removeAppFromLaunchpadFolder: (folderId: string, appId: AppId) => void
+  toggleProjectTag: (projectId: string, tag: FinderTag) => void
 
   // Control Centre simulated toggles
   setWifiEnabled: (enabled: boolean) => void
@@ -316,6 +364,8 @@ export const useOSStore = create<OSStore>()(
       spotlightOpen: false,
       launchpadOpen: false,
       missionControlOpen: false,
+      exposeAppId: null,
+      isLocked: false,
       notificationCenterOpen: false,
       controlCenterOpen: false,
       shortcutsOpen: false,
@@ -328,13 +378,23 @@ export const useOSStore = create<OSStore>()(
       simpleView: false,
 
       wallpaperId: 'monterey-pink-purple',
+      spaceWallpapers: {},
+      dynamicWallpaper: false,
       soundEnabled: false,
       reducedMotion: false,
       highVibrancy: true,
       ambientEffects: true,
       showWidgets: true,
       dockMagnification: true,
+      dockSize: 44,
+      dockAutoHide: false,
+      glassOpacity: 80,
+      accentColor: '#3b82f6',
       appearanceMode: 'light',
+
+      launchpadFolders: DEFAULT_LAUNCHPAD_FOLDERS,
+      projectTags: DEFAULT_PROJECT_TAGS,
+      recentAppIds: ['finder', 'projects', 'jarvis'],
 
       wifiEnabled: true,
       bluetoothEnabled: true,
@@ -422,9 +482,11 @@ export const useOSStore = create<OSStore>()(
           spotlightOpen: false,
           launchpadOpen: false,
           missionControlOpen: false,
+          exposeAppId: null,
           notificationCenterOpen: false,
           controlCenterOpen: false,
           quickLookItem: null,
+          recentAppIds: [appId, ...state.recentAppIds.filter((id) => id !== appId)].slice(0, 4),
           contextMenu: { ...state.contextMenu, isOpen: false },
         })
 
@@ -550,34 +612,72 @@ export const useOSStore = create<OSStore>()(
       },
 
       snapWindow: (windowId, zone) => {
-        if (!zone || typeof window === 'undefined') return
+        if (typeof window === 'undefined') return
         const state = get()
         const target = state.windows[windowId]
         if (!target) return
+
+        // Restore previous bounds if zone is null
+        if (!zone) {
+          if (target.prevBounds) {
+            set({
+              windows: {
+                ...state.windows,
+                [windowId]: {
+                  ...target,
+                  position: target.prevBounds.position,
+                  size: target.prevBounds.size,
+                  prevBounds: undefined,
+                  isMaximized: false,
+                },
+              },
+            })
+          }
+          return
+        }
 
         const vw = window.innerWidth
         const vh = window.innerHeight
         const usableH = vh - MENUBAR_HEIGHT - DOCK_CLEARANCE
         const pad = 10
+        const prevBounds = target.prevBounds ?? { position: target.position, size: target.size }
 
         if (zone === 'top') {
           set({
             windows: {
               ...state.windows,
-              [windowId]: { ...target, isMaximized: true },
+              [windowId]: { ...target, isMaximized: true, prevBounds },
             },
           })
           return
         }
 
         const halfW = Math.floor((vw - pad * 3) / 2)
-        const position: WindowPosition = {
-          x: zone === 'left' ? pad : halfW + pad * 2,
-          y: MENUBAR_HEIGHT + pad,
-        }
-        const size: WindowSize = {
-          width: Math.max(target.minSize.width, halfW),
-          height: Math.max(target.minSize.height, usableH - pad * 2),
+        const halfH = Math.floor((usableH - pad * 3) / 2)
+        let position: WindowPosition
+        let size: WindowSize
+
+        if (zone === 'left' || zone === 'right') {
+          position = {
+            x: zone === 'left' ? pad : halfW + pad * 2,
+            y: MENUBAR_HEIGHT + pad,
+          }
+          size = {
+            width: Math.max(target.minSize.width, halfW),
+            height: Math.max(target.minSize.height, usableH - pad * 2),
+          }
+        } else {
+          // Four-corner quarter-screen layouts
+          const isLeft = zone === 'top-left' || zone === 'bottom-left'
+          const isTop = zone === 'top-left' || zone === 'top-right'
+          position = {
+            x: isLeft ? pad : halfW + pad * 2,
+            y: isTop ? MENUBAR_HEIGHT + pad : MENUBAR_HEIGHT + halfH + pad * 2,
+          }
+          size = {
+            width: Math.max(target.minSize.width, halfW),
+            height: Math.max(target.minSize.height, halfH),
+          }
         }
 
         set({
@@ -587,6 +687,7 @@ export const useOSStore = create<OSStore>()(
               ...target,
               position,
               size,
+              prevBounds,
               isMaximized: false,
             },
           },
@@ -761,11 +862,15 @@ export const useOSStore = create<OSStore>()(
           contextMenu: { ...s.contextMenu, isOpen: false },
         })),
 
+      setExposeAppId: (appId) => set({ exposeAppId: appId, missionControlOpen: false }),
+      setLocked: (locked) => set({ isLocked: locked, controlCenterOpen: false }),
+
       closeAllOverlays: () =>
         set((s) => ({
           spotlightOpen: false,
           launchpadOpen: false,
           missionControlOpen: false,
+          exposeAppId: null,
           notificationCenterOpen: false,
           controlCenterOpen: false,
           shortcutsOpen: false,
@@ -804,13 +909,54 @@ export const useOSStore = create<OSStore>()(
 
       setSimpleView: (enabled) => set({ simpleView: enabled, controlCenterOpen: false }),
       setWallpaperId: (id) => set({ wallpaperId: id }),
+      setSpaceWallpaper: (spaceId, wallpaperId) =>
+        set((s) => ({ spaceWallpapers: { ...s.spaceWallpapers, [spaceId]: wallpaperId } })),
+      setDynamicWallpaper: (enabled) => set({ dynamicWallpaper: enabled }),
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
       setReducedMotion: (enabled) => set({ reducedMotion: enabled }),
       setHighVibrancy: (enabled) => set({ highVibrancy: enabled }),
       setAmbientEffects: (enabled) => set({ ambientEffects: enabled }),
       setShowWidgets: (enabled) => set({ showWidgets: enabled }),
       setDockMagnification: (enabled) => set({ dockMagnification: enabled }),
+      setDockSize: (dockSize) => set({ dockSize }),
+      setDockAutoHide: (dockAutoHide) => set({ dockAutoHide }),
+      setGlassOpacity: (glassOpacity) => set({ glassOpacity }),
+      setAccentColor: (accentColor) => set({ accentColor }),
       setAppearanceMode: (mode) => set({ appearanceMode: mode }),
+
+      createLaunchpadFolder: (name) =>
+        set((s) => ({
+          launchpadFolders: [
+            ...s.launchpadFolders,
+            { id: `lf-${Date.now()}`, name, appIds: [] },
+          ],
+        })),
+      renameLaunchpadFolder: (id, name) =>
+        set((s) => ({
+          launchpadFolders: s.launchpadFolders.map((f) => (f.id === id ? { ...f, name } : f)),
+        })),
+      addAppToLaunchpadFolder: (folderId, appId) =>
+        set((s) => ({
+          launchpadFolders: s.launchpadFolders.map((f) =>
+            f.id === folderId && !f.appIds.includes(appId)
+              ? { ...f, appIds: [...f.appIds, appId] }
+              : f,
+          ),
+        })),
+      removeAppFromLaunchpadFolder: (folderId, appId) =>
+        set((s) => ({
+          launchpadFolders: s.launchpadFolders.map((f) =>
+            f.id === folderId
+              ? { ...f, appIds: f.appIds.filter((id) => id !== appId) }
+              : f,
+          ),
+        })),
+      toggleProjectTag: (projectId, tag) =>
+        set((s) => {
+          const cur = s.projectTags[projectId] ?? []
+          const next = cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]
+          return { projectTags: { ...s.projectTags, [projectId]: next } }
+        }),
 
       setWifiEnabled: (enabled) => set({ wifiEnabled: enabled }),
       setBluetoothEnabled: (enabled) => set({ bluetoothEnabled: enabled }),
@@ -919,12 +1065,18 @@ export const useOSStore = create<OSStore>()(
       name: 'subash-os-preferences-v3',
       partialize: (state) => ({
         wallpaperId: state.wallpaperId,
+        spaceWallpapers: state.spaceWallpapers,
+        dynamicWallpaper: state.dynamicWallpaper,
         soundEnabled: state.soundEnabled,
         reducedMotion: state.reducedMotion,
         highVibrancy: state.highVibrancy,
         ambientEffects: state.ambientEffects,
         showWidgets: state.showWidgets,
         dockMagnification: state.dockMagnification,
+        dockSize: state.dockSize,
+        dockAutoHide: state.dockAutoHide,
+        glassOpacity: state.glassOpacity,
+        accentColor: state.accentColor,
         appearanceMode: state.appearanceMode,
         simpleView: state.simpleView,
         recentSearches: state.recentSearches,
@@ -933,6 +1085,8 @@ export const useOSStore = create<OSStore>()(
         stageManagerEnabled: state.stageManagerEnabled,
         stageGroups: state.stageGroups,
         journalNotes: state.journalNotes,
+        launchpadFolders: state.launchpadFolders,
+        projectTags: state.projectTags,
       }),
     },
   ),

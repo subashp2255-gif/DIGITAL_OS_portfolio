@@ -31,7 +31,20 @@ import { PROFILE, isConfiguredValue } from '../data/profile'
 import { PROJECTS } from '../data/projects'
 import { SKILL_CATEGORIES, SKILLS } from '../data/skills'
 import { useOSStore } from '../store/useOSStore'
+import type { FinderTag } from '../types/os'
 import { cn } from '../utils/cn'
+
+const FINDER_TAGS: Array<{ name: FinderTag; color: string }> = [
+  { name: 'Featured', color: 'bg-amber-400' },
+  { name: 'AI', color: 'bg-violet-400' },
+  { name: 'Full Stack', color: 'bg-sky-400' },
+  { name: 'Research', color: 'bg-emerald-400' },
+  { name: 'Completed', color: 'bg-green-500' },
+  { name: 'In Progress', color: 'bg-blue-400' },
+  { name: 'Important', color: 'bg-rose-400' },
+]
+
+type SmartFolderFilter = 'all' | 'ai' | 'fullstack' | 'featured'
 
 type FinderSection =
   | 'profile'
@@ -68,6 +81,8 @@ const FinderApp: React.FC<{ payload?: Record<string, unknown> }> = ({ payload })
   const [sortAsc, setSortAsc] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedProjectId, setSelectedProjectId] = useState<string>(PROJECTS[0].id)
+  const [activeTag, setActiveTag] = useState<FinderTag | null>(null)
+  const [smartFilter, setSmartFilter] = useState<SmartFolderFilter>('all')
   const [infoModal, setInfoModal] = useState<{ title: string; kind: string; detail: string } | null>(
     null,
   )
@@ -79,6 +94,8 @@ const FinderApp: React.FC<{ payload?: Record<string, unknown> }> = ({ payload })
   const renameVirtualFolder = useOSStore((s) => s.renameVirtualFolder)
   const deleteVirtualFolder = useOSStore((s) => s.deleteVirtualFolder)
   const journalNotes = useOSStore((s) => s.journalNotes)
+  const projectTags = useOSStore((s) => s.projectTags)
+  const toggleProjectTag = useOSStore((s) => s.toggleProjectTag)
 
   const navigate = (next: FinderSection) => {
     if (next === section) return
@@ -130,12 +147,18 @@ const FinderApp: React.FC<{ payload?: Record<string, unknown> }> = ({ payload })
   }
 
   const filteredProjects = [...PROJECTS]
-    .filter(
-      (p) =>
+    .filter((p) => {
+      const tags = projectTags[p.id] ?? []
+      if (activeTag && !tags.includes(activeTag)) return false
+      if (smartFilter === 'ai' && !tags.includes('AI')) return false
+      if (smartFilter === 'fullstack' && !tags.includes('Full Stack')) return false
+      if (smartFilter === 'featured' && !tags.includes('Featured')) return false
+      return (
         !search.trim() ||
         p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.tagline.toLowerCase().includes(search.toLowerCase()),
-    )
+        p.tagline.toLowerCase().includes(search.toLowerCase())
+      )
+    })
     .sort((a, b) => (sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)))
 
   const selectedProject =
@@ -170,19 +193,23 @@ const FinderApp: React.FC<{ payload?: Record<string, unknown> }> = ({ payload })
       }}
     >
       {/* Sidebar */}
-      <aside className="w-48 shrink-0 border-r border-white/10 bg-white/[0.03] p-2.5">
+      <aside className="mac-scroll w-48 shrink-0 overflow-y-auto border-r border-white/10 bg-white/[0.03] p-2.5">
         <div className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-wider text-slate-400 uppercase">
           Favorites
         </div>
         <div className="space-y-0.5">
           {SIDEBAR_ITEMS.map((item) => {
             const Icon = item.icon
-            const active = section === item.id
+            const active = section === item.id && !activeTag && smartFilter === 'all'
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigate(item.id)}
+                onClick={() => {
+                  setActiveTag(null)
+                  setSmartFilter('all')
+                  navigate(item.id)
+                }}
                 className={cn(
                   'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] transition',
                   active
@@ -195,6 +222,65 @@ const FinderApp: React.FC<{ payload?: Record<string, unknown> }> = ({ payload })
               </button>
             )
           })}
+        </div>
+
+        <div className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-wider text-slate-400 uppercase">
+          Smart Folders
+        </div>
+        <div className="space-y-0.5">
+          {(
+            [
+              { id: 'all', label: 'All Projects' },
+              { id: 'featured', label: 'Featured Projects' },
+              { id: 'ai', label: 'AI Projects' },
+              { id: 'fullstack', label: 'Full-Stack Projects' },
+            ] as const
+          ).map((sf) => (
+            <button
+              key={sf.id}
+              type="button"
+              onClick={() => {
+                setActiveTag(null)
+                setSmartFilter(sf.id)
+                navigate('projects')
+              }}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left text-[11.5px] transition',
+                section === 'projects' && smartFilter === sf.id && !activeTag
+                  ? 'bg-blue-600/75 font-medium text-white'
+                  : 'text-slate-300 hover:bg-white/8',
+              )}
+            >
+              <span className="h-2 w-2 rounded-sm bg-sky-400/80" />
+              <span className="truncate">{sf.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-wider text-slate-400 uppercase">
+          Tags
+        </div>
+        <div className="space-y-0.5">
+          {FINDER_TAGS.map((t) => (
+            <button
+              key={t.name}
+              type="button"
+              onClick={() => {
+                setSmartFilter('all')
+                setActiveTag(activeTag === t.name ? null : t.name)
+                navigate('projects')
+              }}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left text-[11.5px] transition',
+                activeTag === t.name
+                  ? 'bg-blue-600/75 font-medium text-white'
+                  : 'text-slate-300 hover:bg-white/8',
+              )}
+            >
+              <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', t.color)} />
+              <span className="truncate">{t.name}</span>
+            </button>
+          ))}
         </div>
 
         <div className="mt-5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-wider text-slate-400 uppercase">
@@ -382,6 +468,34 @@ const FinderApp: React.FC<{ payload?: Record<string, unknown> }> = ({ payload })
 
           {section === 'projects' && (
             <>
+              {/* Selected Project Tags Bar */}
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px]">
+                <span className="font-medium text-slate-300">
+                  Tags for <strong className="text-white">{selectedProject.name}</strong>:
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {FINDER_TAGS.map((t) => {
+                    const assigned = (projectTags[selectedProject.id] ?? []).includes(t.name)
+                    return (
+                      <button
+                        key={t.name}
+                        type="button"
+                        onClick={() => toggleProjectTag(selectedProject.id, t.name)}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] transition',
+                          assigned
+                            ? 'bg-blue-600/85 text-white font-medium'
+                            : 'bg-white/6 text-slate-400 hover:bg-white/12',
+                        )}
+                      >
+                        <span className={cn('h-1.5 w-1.5 rounded-full', t.color)} />
+                        {t.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
               {viewMode === 'grid' && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {filteredProjects.map((project) => {

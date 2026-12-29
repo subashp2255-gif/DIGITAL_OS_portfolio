@@ -16,7 +16,15 @@ export type AppId =
   | 'jarvis'
   | 'trash'
 
-export type SnapZone = 'left' | 'right' | 'top' | null
+export type SnapZone =
+  | 'left'
+  | 'right'
+  | 'top'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right'
+  | null
 
 export interface WindowSize {
   width: number
@@ -73,6 +81,21 @@ export interface QuickLookItem {
   navList?: QuickLookItem[]
 }
 
+export interface LaunchpadFolder {
+  id: string
+  name: string
+  appIds: AppId[]
+}
+
+export type FinderTag =
+  | 'Featured'
+  | 'AI'
+  | 'Full Stack'
+  | 'Research'
+  | 'Completed'
+  | 'In Progress'
+  | 'Important'
+
 export interface WindowState {
   id: string
   appId: AppId
@@ -85,6 +108,7 @@ export interface WindowState {
   position: WindowPosition
   size: WindowSize
   minSize: WindowSize
+  prevBounds?: { position: WindowPosition; size: WindowSize }
   /** Optional payload passed when launching an app (e.g., selected project or URL) */
   payload?: Record<string, unknown>
 }

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowRight, BookOpen, Clock, FolderKanban, GitBranch, Layers, Search, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, Clock, FolderKanban, GitBranch, GraduationCap, Layers, Lock, Mail, Search, Sparkles } from 'lucide-react'
 import { APPS } from '../../data/apps'
 import { ARCHITECTURES } from '../../data/architectures'
+import { PROFILE } from '../../data/profile'
 import { PROJECTS } from '../../data/projects'
 import { SKILLS } from '../../data/skills'
 import { useOSStore } from '../../store/useOSStore'
@@ -14,7 +15,7 @@ interface SearchResult {
   id: string
   title: string
   subtitle: string
-  kind: 'App' | 'Project' | 'Skill' | 'Architecture' | 'Journal' | 'Action'
+  kind: 'App' | 'Project' | 'Skill' | 'Architecture' | 'Journal' | 'Profile' | 'Action'
   appId?: AppId
   action: () => void
 }
@@ -24,6 +25,7 @@ export const Spotlight: React.FC = () => {
   const setSpotlightOpen = useOSStore((s) => s.setSpotlightOpen)
   const openApp = useOSStore((s) => s.openApp)
   const setSimpleView = useOSStore((s) => s.setSimpleView)
+  const setLocked = useOSStore((s) => s.setLocked)
   const recentSearches = useOSStore((s) => s.recentSearches)
   const addRecentSearch = useOSStore((s) => s.addRecentSearch)
   const journalNotes = useOSStore((s) => s.journalNotes)
@@ -98,6 +100,23 @@ export const Spotlight: React.FC = () => {
       },
     }))
 
+    const profileResults: SearchResult[] = [
+      {
+        id: 'prof-edu',
+        title: PROFILE.education.degree,
+        subtitle: `${PROFILE.education.institution} · Expected ${PROFILE.education.expectedGraduation} · CGPA ${PROFILE.education.cgpa}`,
+        kind: 'Profile',
+        action: () => openApp('about'),
+      },
+      {
+        id: 'prof-contact',
+        title: `Contact ${PROFILE.name}`,
+        subtitle: `GitHub: ${PROFILE.links.github}`,
+        kind: 'Profile',
+        action: () => openApp('mail'),
+      },
+    ]
+
     const quickActions: SearchResult[] = [
       {
         id: 'act-simple-view',
@@ -109,6 +128,16 @@ export const Spotlight: React.FC = () => {
           setSimpleView(true)
         },
       },
+      {
+        id: 'act-lock',
+        title: 'Lock Screen',
+        subtitle: 'Lock SUBASH OS desktop session',
+        kind: 'Action',
+        action: () => {
+          setSpotlightOpen(false)
+          setLocked(true)
+        },
+      },
     ]
 
     const all = [
@@ -117,6 +146,7 @@ export const Spotlight: React.FC = () => {
       ...skillResults,
       ...archResults,
       ...noteResults,
+      ...profileResults,
       ...quickActions,
     ]
     if (!q) return all.slice(0, 8)
@@ -258,6 +288,18 @@ export const Spotlight: React.FC = () => {
                         ) : item.kind === 'Journal' ? (
                           <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-amber-500/30 text-amber-200">
                             <BookOpen className="h-4 w-4" />
+                          </div>
+                        ) : item.kind === 'Profile' ? (
+                          <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-blue-500/30 text-blue-200">
+                            {item.id === 'prof-edu' ? (
+                              <GraduationCap className="h-4 w-4" />
+                            ) : (
+                              <Mail className="h-4 w-4" />
+                            )}
+                          </div>
+                        ) : item.id === 'act-lock' ? (
+                          <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-slate-500/30 text-slate-200">
+                            <Lock className="h-4 w-4" />
                           </div>
                         ) : (
                           <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-sky-500/30 text-sky-200">

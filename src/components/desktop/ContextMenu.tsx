@@ -24,6 +24,7 @@ export const ContextMenu: React.FC = () => {
   const focusWindow = useOSStore((s) => s.focusWindow)
   const closeWindow = useOSStore((s) => s.closeWindow)
   const windows = useOSStore((s) => s.windows)
+  const setExposeAppId = useOSStore((s) => s.setExposeAppId)
   const setSpotlightOpen = useOSStore((s) => s.setSpotlightOpen)
   const setLaunchpadOpen = useOSStore((s) => s.setLaunchpadOpen)
   const setSimpleView = useOSStore((s) => s.setSimpleView)
@@ -83,6 +84,11 @@ export const ContextMenu: React.FC = () => {
         label: isOpen ? 'Show Window' : 'Open Application',
         icon: AppWindow,
         action: () => (isOpen ? focusWindow(appId) : openApp(appId)),
+      },
+      {
+        label: 'Show All Windows (Exposé)',
+        icon: LayoutGrid,
+        action: () => setExposeAppId(appId),
       },
       {
         label: 'Options',

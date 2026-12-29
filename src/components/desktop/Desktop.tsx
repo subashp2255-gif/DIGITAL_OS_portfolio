@@ -8,6 +8,9 @@ import { DesktopWidgets } from './DesktopWidgets'
 
 export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const wallpaperId = useOSStore((s) => s.wallpaperId)
+  const activeSpaceId = useOSStore((s) => s.activeSpaceId)
+  const spaceWallpapers = useOSStore((s) => s.spaceWallpapers)
+  const dynamicWallpaper = useOSStore((s) => s.dynamicWallpaper)
   const ambientEffects = useOSStore((s) => s.ambientEffects)
   const reducedMotion = useOSStore((s) => s.reducedMotion)
   const brightness = useOSStore((s) => s.brightness)
@@ -25,6 +28,7 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
   const setMissionControlOpen = useOSStore((s) => s.setMissionControlOpen)
   const activeWindowId = useOSStore((s) => s.activeWindowId)
   const closeWindow = useOSStore((s) => s.closeWindow)
+  const minimizeWindow = useOSStore((s) => s.minimizeWindow)
   const spaces = useOSStore((s) => s.spaces)
   const switchSpace = useOSStore((s) => s.switchSpace)
   const cycleActiveWindow = useOSStore((s) => s.cycleActiveWindow)
@@ -33,10 +37,12 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
   const quickLookItem = useOSStore((s) => s.quickLookItem)
   const stageManagerEnabled = useOSStore((s) => s.stageManagerEnabled)
   const setStageManagerEnabled = useOSStore((s) => s.setStageManagerEnabled)
+  const setLocked = useOSStore((s) => s.setLocked)
 
   const [mousePos, setMousePos] = useState({ x: 50, y: 40 })
 
-  const wallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) ?? WALLPAPERS[0]
+  const effectiveWallpaperId = spaceWallpapers[activeSpaceId] ?? wallpaperId
+  const wallpaper = WALLPAPERS.find((w) => w.id === effectiveWallpaperId) ?? WALLPAPERS[0]
   const desktopApps = APPS.filter((a) => a.showOnDesktop)
 
   useEffect(() => {
@@ -58,6 +64,28 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
       if ((e.ctrlKey && e.key === 'ArrowUp') || e.key === 'F3') {
         e.preventDefault()
         setMissionControlOpen(!missionControlOpen)
+        return
+      }
+      if (mod && e.key.toLowerCase() === 'l') {
+        e.preventDefault()
+        setLocked(true)
+        return
+      }
+      if (mod && e.key.toLowerCase() === 'm' && activeWindowId) {
+        e.preventDefault()
+        minimizeWindow(activeWindowId)
+        return
+      }
+      if (mod && e.key === 'ArrowLeft') {
+        e.preventDefault()
+        const idx = spaces.findIndex((s) => s.id === activeSpaceId)
+        if (idx > 0) switchSpace(spaces[idx - 1].id)
+        return
+      }
+      if (mod && e.key === 'ArrowRight') {
+        e.preventDefault()
+        const idx = spaces.findIndex((s) => s.id === activeSpaceId)
+        if (idx >= 0 && idx < spaces.length - 1) switchSpace(spaces[idx + 1].id)
         return
       }
       if (mod && e.key === ',') {
@@ -139,6 +167,7 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
     launchpadOpen,
     missionControlOpen,
     activeWindowId,
+    activeSpaceId,
     selectedDesktopIcon,
     quickLookItem,
     stageManagerEnabled,
@@ -152,6 +181,8 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
     addVirtualFolder,
     setQuickLookItem,
     setStageManagerEnabled,
+    setLocked,
+    minimizeWindow,
     closeAllOverlays,
     closeWindow,
   ])
@@ -163,11 +194,14 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
     setMousePos({ x, y })
   }
 
+  const timeBrightness =
+    dynamicWallpaper && new Date().getHours() >= 19 ? 0.85 : 1
+
   return (
     <main
       style={{
         background: wallpaper.background,
-        filter: `brightness(${Math.max(0.55, brightness / 100)})`,
+        filter: `brightness(${Math.max(0.55, (brightness / 100) * timeBrightness)})`,
       }}
       onMouseMove={handleMouseMove}
       onClick={() => {

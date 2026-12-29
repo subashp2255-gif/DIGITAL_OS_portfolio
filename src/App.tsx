@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { AppExpose } from './components/desktop/AppExpose'
 import { BootScreen } from './components/desktop/BootScreen'
 import { ContextMenu } from './components/desktop/ContextMenu'
 import { Desktop } from './components/desktop/Desktop'
 import { Dock } from './components/desktop/Dock'
 import { KeyboardShortcutsModal } from './components/desktop/KeyboardShortcutsModal'
 import { Launchpad } from './components/desktop/Launchpad'
+import { LockScreen } from './components/desktop/LockScreen'
 import { MenuBar } from './components/desktop/MenuBar'
 import { MissionControl } from './components/desktop/MissionControl'
 import { NotificationCenter } from './components/desktop/NotificationCenter'
@@ -21,6 +23,8 @@ export function App() {
   const simpleView = useOSStore((s) => s.simpleView)
   const reducedMotion = useOSStore((s) => s.reducedMotion)
   const appearanceMode = useOSStore((s) => s.appearanceMode)
+  const accentColor = useOSStore((s) => s.accentColor)
+  const glassOpacity = useOSStore((s) => s.glassOpacity)
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   )
@@ -38,9 +42,17 @@ export function App() {
   }, [reducedMotion])
 
   useEffect(() => {
-    document.body.classList.toggle('theme-light', appearanceMode === 'light')
-    document.body.classList.toggle('theme-dark', appearanceMode === 'dark')
-  }, [appearanceMode])
+    const resolved =
+      appearanceMode === 'auto'
+        ? new Date().getHours() >= 6 && new Date().getHours() < 19
+          ? 'light'
+          : 'dark'
+        : appearanceMode
+    document.body.classList.toggle('theme-light', resolved === 'light')
+    document.body.classList.toggle('theme-dark', resolved === 'dark')
+    document.documentElement.style.setProperty('--os-accent', accentColor)
+    document.documentElement.style.setProperty('--os-glass-alpha', String(glassOpacity / 100))
+  }, [appearanceMode, accentColor, glassOpacity])
 
   useEffect(() => {
     document.body.classList.toggle('desktop-locked', !simpleView)
@@ -77,9 +89,11 @@ export function App() {
         <Spotlight />
         <Launchpad />
         <MissionControl />
+        <AppExpose />
         <NotificationCenter />
         <QuickLook />
         <KeyboardShortcutsModal />
+        <LockScreen />
       </Desktop>
       <DialogHost />
     </>
